@@ -70,3 +70,42 @@ it("changes geometry for every mood and reconstructs the same designs from share
     "#v1=" + Buffer.from(JSON.stringify([17, "calm", original.palette, card])).toString("base64url");
   expect(readFragment(legacy).recipe).toEqual(original);
 });
+
+it("keeps v2 links readable and shortens suggested and personalized cards", () => {
+  const origin = "https://send-a-flower.vercel.app/";
+  const recipe = preview("joyful", 3123456789);
+  for (const card of [
+    { to: "", from: "", message: recipe.cardSuggestion, theme: "hand" },
+    { to: "Maya", from: "Ben", message: "Happy birthday!", theme: "serif" },
+    { to: "", from: "בן", message: "", theme: "sans" },
+    { to: "מיכל", from: "", message: "שלום 🌸\n❤️", theme: "hand" },
+  ] as const) {
+    const legacy =
+      "#v2=" +
+      Buffer.from(JSON.stringify([recipe.seed, recipe.mood, recipe.palette, card])).toString(
+        "base64url",
+      );
+    const short = demoFragment({ recipe, card });
+    expect(readFragment(legacy)).toEqual({ recipe, card });
+    expect(readFragment(short)).toEqual({ recipe, card });
+    expect(short.length).toBeLessThan(legacy.length / 3);
+    console.log("URL characters:", (origin + legacy).length, "->", (origin + short).length);
+  }
+});
+
+it("handles maximum-length Unicode text, seed and custom colors", () => {
+  const recipe = growMood("playful", 0xffffffff, "white pink orange");
+  const card = {
+    to: "花".repeat(60),
+    from: "א".repeat(60),
+    message: "花".repeat(280),
+    theme: "sans" as const,
+  };
+  expect(readFragment(demoFragment({ recipe, card }))).toEqual({ recipe, card });
+});
+
+it("rejects malformed short links", () => {
+  for (const hash of ["#3", "#3abcd", "#3AAAAAP8A", "#3AAAAAAAB", "#3AAA!!!"]) {
+    expect(() => readFragment(hash)).toThrow();
+  }
+});

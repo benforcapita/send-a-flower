@@ -44,4 +44,16 @@ test("demo previews the sticker but does not export a file until Share", async (
   await expect(download).toBeVisible({ timeout: 60000 });
   await expect(share).toBeVisible();
   await expect(download).toHaveAttribute("download", "sticker.webp");
+  const url = await page.getByLabel("Bouquet link").inputValue();
+  expect(url.length).toBeLessThan(80);
+  for (const name of ["WhatsApp", "SMS"]) {
+    const href = await page.getByRole("link", { name }).getAttribute("href");
+    expect(decodeURIComponent(href!)).toContain(url);
+  }
+  await page.route(new URL(url).origin + "/", (route) =>
+    route.fulfill({ path: resolve("send-a-flower", "index.html") }),
+  );
+  await page.goto(url);
+  await expect(page.getByText("A second look")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Flip card" })).toBeVisible();
 });

@@ -6,7 +6,9 @@ Create a seeded 3D bouquet, add a plain-text note and optional photo, then gener
 
 After `npm ci`, run `npm run demo` and serve the generated `send-a-flower/` directory with `python3 -m http.server 3132 --bind 127.0.0.1 --directory send-a-flower`. This build does not require the Next.js server.
 
-The `#v2=` link carries the seed, mood, palette and plain-text card. Anyone with the link can read it. The original `#v1=` generator remains available for existing links. There is no real checkout, photo upload, server storage, Claude call, share logging or personalized OG image in this build. The Sticker tab previews the animation without creating a file. Only the final Share step and recipient viewer generate a downloadable WebP, using a bundled WebAssembly encoder when native WebP export is unavailable. This is a demo UI restriction, not a payment boundary. Git push deployments are disabled so publishing remains a separate approval.
+The `#3` link carries the seed, mood, font and only the color and card edits needed to reconstruct the gift. Custom text increases URL length. Anyone with the link can read it. Keep the mood palettes and suggested messages stable for existing links. The viewer also reads `#v1=` and `#v2=` links.
+
+There is no real checkout, photo upload, server storage, Claude call, share logging or personalized OG image in this build. The Sticker tab previews the animation without creating a file. Only the final Share step and recipient viewer generate a downloadable WebP, using a bundled WebAssembly encoder when native WebP export is unavailable. This is a demo UI restriction, not a payment boundary. Git push deployments are disabled so publishing remains a separate approval.
 
 ## Test checkout
 

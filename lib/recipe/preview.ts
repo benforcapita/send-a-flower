@@ -2,7 +2,7 @@ import { mockRecipe } from "./mock";
 import { mulberry32 } from "../flower/prng";
 import type { BouquetRecipe, FlowerSpec } from "./schema";
 
-const palettes = {
+export const palettes = {
   joyful: ["#f24251", "#ff9885", "#ffb11d", "#fff6d8", "#ed4161"],
   calm: ["#407aae", "#90d4fe", "#e7bdff", "#ffffff", "#407aae"],
   romantic: ["#b50737", "#fc5b81", "#ff99b3", "#fff4ea", "#d01f51"],
