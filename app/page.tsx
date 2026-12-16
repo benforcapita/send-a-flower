@@ -16,16 +16,17 @@ import {
   Check,
 } from "lucide-react";
 import type { Texture } from "three";
+import { bouquetPriceLabel } from "@/lib/payments/pricing";
 import { moods, type BouquetRecipe } from "@/lib/recipe/schema";
-import { preview } from "@/lib/recipe/preview";
+import { preview, growMood } from "@/lib/recipe/preview";
 import { demoFragment, fragment, type Card } from "@/lib/card";
-import { mockRecipe } from "@/lib/recipe/mock";
 import CardEditor from "./CardEditor";
+import Checkout, { type TestMethod } from "./Checkout";
 import Stage from "./Stage";
 import Share from "./Share";
 
 const icons = [Sun, Cloud, Heart, Smile, MoonStar, Flower2];
-const steps = ["Bouquet", "Card", "Share"];
+const steps = ["Bouquet", "Card", "Checkout", "Share"];
 const sample = preview("joyful");
 const demo = process.env.NEXT_PUBLIC_FLOWER_DEMO === "1";
 async function post(path: string, body: unknown) {
@@ -47,7 +48,13 @@ export default function Create() {
   const [consent, agree] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, fail] = useState("");
-  const [gift, setGift] = useState<{ id?: string; sticker?: Blob; hash?: string }>();
+  const [gift, setGift] = useState<{ id?: string; sticker?: Blob; hash?: string; method: TestMethod }>();
+  const panel = useRef<HTMLFieldSetElement>(null);
+  useEffect(() => {
+    if (step > 0) panel.current?.querySelector("h1")?.focus({ preventScroll: true });
+    if (step > 0 && matchMedia("(max-width: 790px)").matches)
+      panel.current?.scrollIntoView({ block: "start" });
+  }, [step]);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     setTag(undefined);
@@ -82,7 +89,7 @@ export default function Create() {
   function grow() {
     return run("Growing your bouquet...", async () => {
       const next: BouquetRecipe = demo
-        ? mockRecipe(crypto.getRandomValues(new Uint32Array(1))[0], { mood: recipe.mood, text: hints })
+        ? growMood(recipe.mood, crypto.getRandomValues(new Uint32Array(1))[0], hints)
         : (await post("recipes", { mood: recipe.mood, hints })).recipe;
       setRecipe(next);
       if (!card.message || card.message === recipe.cardSuggestion)
@@ -99,16 +106,17 @@ export default function Create() {
         setPhoto(await cropPhoto(file));
       });
   }
-  function checkout() {
+  function checkout(method: TestMethod) {
     if (demo) {
-      setGift({ hash: demoFragment({ recipe, card }) });
-      setStep(2);
+      setGift({ hash: demoFragment({ recipe, card }), method });
+      setStep(3);
       return;
     }
     return run("Making your sticker...", async () => {
       const { renderAssets, needsServer, serverFallback } = await import("@/lib/sticker/render");
       if (needsServer()) return serverFallback();
-      const { id } = await post("checkout", {});
+      const { id, status } = await post("checkout", {});
+      if (!id || status !== "paid") throw Error("Test payment not confirmed. Please try again.");
       const saved = await post("bouquets", { id, recipe, card });
       setRecipe(saved.recipe);
       if (photo) {
@@ -124,8 +132,8 @@ export default function Create() {
       const data = new FormData();
       for (const [kind, file] of Object.entries(assets)) data.append(kind, file, kind);
       await post(`bouquets/${id}/assets`, data);
-      setGift({ id, sticker: assets.sticker_webp });
-      setStep(2);
+      setGift({ id, sticker: assets.sticker_webp, method });
+      setStep(3);
     });
   }
   return (
@@ -157,8 +165,8 @@ export default function Create() {
         </button>
       </header>
       <main className="create">
-        <Stage recipe={recipe} photo={step ? tag : undefined} />
-        <fieldset disabled={!!busy}>
+        <Stage recipe={recipe} photo={step ? tag : undefined} showSticker={demo && step < 3} />
+        <fieldset ref={panel} disabled={!!busy}>
           {step === 0 ? (
             <>
               <div className="intro">
@@ -225,12 +233,19 @@ export default function Create() {
                   <RefreshCw /> Another one
                 </button>
               </div>
-              <h1>
+              <h1 tabIndex={-1}>
                 Add a <em>note.</em>
               </h1>
               <CardEditor {...{ card, change, photo, select, consent, agree }} />
-              <button disabled={!!photo && (!consent || !tag)} className="primary" onClick={checkout}>
-                {demo ? "Create share link" : "Mock checkout & create link"} <ArrowRight />
+              <button
+                disabled={!!photo && (!consent || !tag)}
+                className="primary"
+                onClick={() => {
+                  fail("");
+                  setStep(2);
+                }}
+              >
+                Test checkout · {bouquetPriceLabel} <ArrowRight />
               </button>
               {demo ? (
                 <p>Anyone with the link can read your note. Photos are not included in demo links.</p>
@@ -245,10 +260,24 @@ export default function Create() {
                 </a>
               )}
             </>
+          ) : step === 2 ? (
+            <Checkout
+              recipe={recipe}
+              card={card}
+              photo={!!photo}
+              edit={() => {
+                fail("");
+                setStep(1);
+              }}
+              confirm={checkout}
+            />
           ) : (
             gift && (
               <>
-                <h1>
+                <p className="payment-result" role="status">
+                  <Check /> {gift.method} test successful. Nothing was charged.
+                </p>
+                <h1 tabIndex={-1}>
                   Ready to <em>share.</em>
                 </h1>
                 <Share {...gift} recipe={recipe} />
@@ -272,20 +301,15 @@ export default function Create() {
           How it <em>works.</em>
         </h1>
         <p>1. Pick a mood and describe a bouquet. Drag the flowers to see every angle.</p>
-        {demo ? (
-          <>
-            <p>2. Add a note. Your bouquet and card are encoded in the link, not saved on a server.</p>
-            <p>3. Share the link or download the sticker. Anyone with the link can read the note.</p>
-          </>
-        ) : (
-          <>
-            <p>2. Add a personal note or a photo tag. Mock checkout costs nothing.</p>
-            <p>
-              3. Preview the link and download a rotating WebP. Anyone with the link can see the card and
-              photo. Local links only work while this server is running.
-            </p>
-          </>
-        )}
+        <p>
+          2. Add a note.{" "}
+          {demo ? "Your bouquet and card are encoded in the link." : "You can also attach a photo tag."}
+        </p>
+        <p>3. Review the {bouquetPriceLabel} total and simulate a payment. No money changes hands.</p>
+        <p>
+          4. Download the sticker or share the link. Anyone with it can see the gift. Nothing is sent
+          automatically.
+        </p>
       </dialog>
     </>
   );

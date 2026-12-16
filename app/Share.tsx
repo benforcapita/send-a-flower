@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import type { BouquetRecipe } from "@/lib/recipe/schema";
 import Sticker from "./Sticker";
 import { Share2, Link2, MessageCircle, MessageSquare, ArrowUpRight } from "lucide-react";
@@ -18,9 +18,6 @@ export default function Share({
   const [message, setMessage] = useState("");
   const [file, setFile] = useState<File>();
   const url = location.origin + (hash ? "/" + hash : "/b/" + id);
-  useEffect(() => {
-    if (sticker) setFile(new File([sticker], "sticker.webp", { type: "image/webp" }));
-  }, [sticker]);
   const files = file ? [file] : [];
   const attach = !!file && !!navigator.canShare?.({ files, url });
   const text = encodeURIComponent(`Flowers for you! ${url}`);
@@ -47,7 +44,8 @@ export default function Share({
   }
   return (
     <>
-      <p>Open the bouquet to preview the card. WhatsApp and SMS share the link only.</p>
+      <Sticker recipe={recipe} source={sticker} onReady={setFile} />
+      <p>WhatsApp and SMS buttons share the link only.</p>
       <a className="primary" href={url}>
         Open viewer <ArrowUpRight />
       </a>
@@ -73,7 +71,6 @@ export default function Share({
           </button>
         )}
       </div>
-      {hash && <Sticker recipe={recipe} onReady={setFile} />}
       <input readOnly value={url} aria-label="Bouquet link" onFocus={(e) => e.target.select()} />
       <span role="status">{message}</span>
       <a className="link" href="/">

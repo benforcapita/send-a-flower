@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "test": "vitest run --dir tests",
-    "e2e": "npm run offline && playwright test",
+    "e2e": "npm run offline && npm run demo && playwright test",
     "offline": "node scripts/offline.mjs",
     "typecheck": "tsc --noEmit"
   },
@@ -16,6 +16,7 @@
     "@fontsource/caveat": "^5.3.1",
     "@fontsource/dm-sans": "^5.3.1",
     "@fontsource/dm-serif-display": "^5.3.1",
+    "@jsquash/webp": "^1.5.0",
     "@supabase/supabase-js": "^2.120.1",
     "lucide-react": "^1.93.0",
     "next": "^16.5.2",

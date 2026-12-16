@@ -3,9 +3,9 @@ import { InstancedMesh, Mesh } from "three";
 import { createHash } from "node:crypto";
 import { buildBouquet } from "../lib/flower/bouquet";
 import { mockRecipe } from "../lib/recipe/mock";
-import { preview } from "../lib/recipe/preview";
-import { fragment, readFragment } from "../lib/card";
-import type { BouquetRecipe } from "../lib/recipe/schema";
+import { preview, growMood } from "../lib/recipe/preview";
+import { demoFragment, fragment, readFragment } from "../lib/card";
+import { moods, validateRecipe, type BouquetRecipe } from "../lib/recipe/schema";
 
 function measure(recipe: BouquetRecipe) {
   const group = buildBouquet(recipe);
@@ -54,4 +54,19 @@ it("round trips a Unicode card and excludes extra data", () => {
   };
   const extra = { ...gift, photo: "not in fragment" };
   expect(readFragment(fragment(extra))).toEqual(gift);
+});
+
+it("changes geometry for every mood and reconstructs the same designs from share links", () => {
+  const card = { theme: "hand" as const, to: "Ben", from: "A", message: "Hi" };
+  const models = moods.map((mood) => {
+    const recipe = growMood(mood, 62, "pink blue");
+    expect(validateRecipe(recipe)).toEqual(recipe);
+    expect(readFragment(demoFragment({ recipe, card }))).toEqual({ recipe, card });
+    return measure(recipe).hash;
+  });
+  expect(new Set(models).size).toBe(moods.length);
+  const original = mockRecipe(17, { mood: "calm" });
+  const legacy =
+    "#v1=" + Buffer.from(JSON.stringify([17, "calm", original.palette, card])).toString("base64url");
+  expect(readFragment(legacy).recipe).toEqual(original);
 });

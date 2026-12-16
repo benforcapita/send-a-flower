@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { validateRecipe, moods, seedSchema, type BouquetRecipe } from "./recipe/schema";
 import { mockRecipe } from "./recipe/mock";
+import { preview } from "./recipe/preview";
 
 const text = (max: number) =>
   z
@@ -18,9 +19,9 @@ export type Gift = { recipe: BouquetRecipe; card: Card };
 export function fragment({ recipe, card }: Gift) {
   return "#r=" + encode({ recipe, card });
 }
-// Version 1 reconstructs the mock recipe from its inputs, not the sender's free text.
+// Keep v1 links on the original generator; v2 uses the mood-specific designs.
 export function demoFragment({ recipe, card }: Gift) {
-  return "#v1=" + encode([recipe.seed, recipe.mood, recipe.palette, cardSchema.parse(card)]);
+  return "#v2=" + encode([recipe.seed, recipe.mood, recipe.palette, cardSchema.parse(card)]);
 }
 function encode(data: unknown) {
   const bytes = new TextEncoder().encode(JSON.stringify(data));
@@ -30,7 +31,8 @@ function encode(data: unknown) {
     .replace(/=+$/, "");
 }
 export function readFragment(hash: string): Gift {
-  const compact = hash.startsWith("#v1=");
+  const styled = hash.startsWith("#v2=");
+  const compact = styled || hash.startsWith("#v1=");
   if ((!compact && !hash.startsWith("#r=")) || hash.length > 64000) throw Error("Invalid link");
   const raw = atob(
     hash
@@ -46,12 +48,12 @@ export function readFragment(hash: string): Gift {
         z.enum(moods),
         z
           .array(z.string().regex(/^#[0-9a-f]{6}$/i))
-          .min(3)
+          .min(styled ? 5 : 3)
           .max(6),
         cardSchema,
       ])
       .parse(data);
-    return { recipe: mockRecipe(seed, { mood, colors }), card };
+    return { recipe: styled ? preview(mood, seed, colors) : mockRecipe(seed, { mood, colors }), card };
   }
   return { recipe: validateRecipe(data.recipe), card: cardSchema.parse(data.card) };
 }

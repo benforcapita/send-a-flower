@@ -11,22 +11,39 @@ export function serverFallback(): never {
     "This browser needs server WebP encoding, which is not available yet. Try Chrome on desktop.",
   );
 }
-export async function renderAssets(recipe: BouquetRecipe, photo?: Texture) {
-  if (needsServer()) return serverFallback();
+export async function renderAssets(recipe: BouquetRecipe, photo?: Texture, signal?: AbortSignal) {
+  const fallback = needsServer();
+  if (fallback && process.env.NEXT_PUBLIC_FLOWER_DEMO !== "1") return serverFallback();
+  const encoder = fallback ? await import("@jsquash/webp/encode.js") : null;
+  const buffer = encoder ? document.createElement("canvas") : null;
+  if (buffer) buffer.width = buffer.height = 512;
+  const ctx = buffer?.getContext("2d", { willReadFrequently: true });
+  signal?.throwIfAborted();
   const renderer = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   const model = studio(recipe, photo);
   function draw(turn: number) {
     model.pose(turn * 2 * Math.PI, turn * 6 * Math.PI);
     renderer.render(model.scene, model.camera);
   }
-  const blob = (type: string, q?: number) =>
-    new Promise<Blob>((resolve, reject) =>
+  const blob = async (type: string, q = 0.8) => {
+    if (encoder && ctx && type === "image/webp") {
+      ctx.clearRect(0, 0, 512, 512);
+      ctx.drawImage(renderer.domElement, 0, 0);
+      const encoded = await encoder.default(ctx.getImageData(0, 0, 512, 512), {
+        quality: q * 100,
+        method: 2,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      return new Blob([encoded], { type });
+    }
+    return new Promise<Blob>((resolve, reject) =>
       renderer.domElement.toBlob(
         (b) => (b?.type === type ? resolve(b) : reject(Error("Image encoding unavailable"))),
         type,
         q,
       ),
     );
+  };
   try {
     renderer.setSize(512, 512);
     model.resize(1);
@@ -40,6 +57,7 @@ export async function renderAssets(recipe: BouquetRecipe, photo?: Texture) {
         const frames: Uint8Array[] = [];
         let bytes = 0;
         for (let i = 0; i < count; i++) {
+          signal?.throwIfAborted();
           draw(i / count);
           const frame = await blob("image/webp", q / 10);
           frames.push(new Uint8Array(await frame.arrayBuffer()));

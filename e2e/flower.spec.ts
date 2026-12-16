@@ -20,10 +20,13 @@ test("mock checkout, consent, SSR, viewer, sticker and still", async ({ page }, 
     .setInputFiles({ name: "blue.jpg", mimeType: "image/jpeg", buffer: jpeg });
   const consent = page.getByRole("checkbox");
   await consent.waitFor();
-  const checkout = page.getByRole("button", { name: /Mock checkout/ });
+  const checkout = page.getByRole("button", { name: /Test checkout/ });
   await expect(checkout).toBeDisabled();
   await consent.check();
   await checkout.click();
+  await expect(page.getByText("Hello <b>Ben</b>!")).toBeVisible();
+  await expect(page.getByLabel("Bouquet link")).toHaveCount(0);
+  await page.getByRole("button", { name: /Simulate payment/ }).click();
   const link = page.getByRole("link", { name: "Open viewer" });
   const error = page.locator("main [role=alert]");
   await expect(link.or(error)).toBeVisible({ timeout: 90000 });

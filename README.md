@@ -2,11 +2,17 @@
 
 Create a seeded 3D bouquet, add a plain-text note and optional photo, then generate a recipient link, a looping WebP, a still WebP and an Open Graph image. The browser renders all three assets. The recipient needs no account.
 
-## Checkout-free demo
+## Static demo
 
-The public demo at https://send-a-flower.vercel.app uses `npm run demo`, not the full Next.js server. To reproduce it after `npm ci`, run `npm run demo` and serve the generated `send-a-flower/` directory with `python3 -m http.server 3132 --bind 127.0.0.1 --directory send-a-flower`.
+After `npm ci`, run `npm run demo` and serve the generated `send-a-flower/` directory with `python3 -m http.server 3132 --bind 127.0.0.1 --directory send-a-flower`. This build does not require the Next.js server.
 
-The `#v1=` link carries the seed, mood, palette and plain-text card. Anyone with the link can read it. Keep the v1 generator compatible with existing links. There is no checkout, photo upload, server storage, Claude call, share logging or personalized OG image in this build. Compatible browsers generate the sticker on-device. Git push deployments are disabled so publishing remains a separate approval.
+The `#v2=` link carries the seed, mood, palette and plain-text card. Anyone with the link can read it. The original `#v1=` generator remains available for existing links. There is no real checkout, photo upload, server storage, Claude call, share logging or personalized OG image in this build. The Sticker tab previews the animation without creating a file. Only the final Share step and recipient viewer generate a downloadable WebP, using a bundled WebAssembly encoder when native WebP export is unavailable. This is a demo UI restriction, not a payment boundary. Git push deployments are disabled so publishing remains a separate approval.
+
+## Test checkout
+
+Both builds use **Bouquet → Card → Checkout → Share**. Review the note and one-time $0.99 USD total, select a simulated Apple Pay, Google Pay or card payment, then choose **Simulate payment**. No wallet opens, no payment details are collected and no message is sent automatically. **Edit card** returns to the draft. Check **Simulate a decline** to test a failed attempt followed by a retry.
+
+The static demo simulates success in memory. Next.js uses the server-side mock order flow. Neither build accepts money. A real checkout requires persistent orders, provider verification and idempotent fulfillment before unlocking the gift.
 
 ## Local run
 
@@ -54,7 +60,7 @@ The SDK adapter uses `beta.messages.create` and `betaZodOutputFormat`, low effor
 ## Data and limits
 
 - The recipe schema clamps finite numeric ranges, reserves at least one bloom per variety, and rejects malformed fields. The database enforces a unique SHA-256 design fingerprint. Insertion retries with incremented uint32 seeds for three total attempts. The final accepted recipe is used for rendering.
-- Checkout reserves a random 144-bit ID. Orders transition `pending` to `paid` before saving the bouquet, then `fulfilled` when all three assets are stored. Draft links and downloads are not public. Mock payments are enabled in development or forced local mode only. The placeholder USD 1 amount is not a price decision. Credits are schema-only.
+- Checkout reserves a random 144-bit ID. Orders transition `pending` to `paid` before saving the bouquet, then `fulfilled` when all three assets are stored. Draft links and downloads are not public. Mock payments are enabled in development or forced local mode only. A single bouquet is priced at USD 0.99; mock checkout does not charge anyone. Credits are schema-only.
 - Saved gifts use bearer links: anyone with a link can see the note, photo and assets, and the photo can appear in link previews. Photo preparation crops and re-encodes locally; only after consent and checkout does the app upload it to the configured store (localhost in mock mode). Supabase uses private Storage, signed uploads and seven-day signed reads. `DELETE /api/bouquets/:id` requires the original sender session and removes the gift and its stored files. No account recovery or deletion UI yet.
 - Channel logs contain a bouquet reference, channel and time only. WhatsApp and SMS events indicate opening a composer, not verified delivery. Web Share includes the file only when supported. A browser-shared WebP is **not** an installed native WhatsApp sticker pack.
 - Safari/WebP server rendering is a stub. Use desktop Chrome for export. Real payments, price packs, native sticker distribution, physical-device frame rates, and real WhatsApp previews remain open. Supabase and live Claude require separate approved integration checks.

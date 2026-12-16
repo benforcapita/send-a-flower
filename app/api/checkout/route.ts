@@ -1,6 +1,7 @@
 import { api, Problem, session } from "@/lib/api";
 import { id, store, type Order } from "@/lib/db/store";
 import { MockProvider } from "@/lib/payments/provider";
+import { bouquetPriceCents, bouquetPriceUsd } from "@/lib/payments/pricing";
 
 export function POST() {
   return api(async () => {
@@ -11,8 +12,8 @@ export function POST() {
       id: orderId,
       user_id: await session(),
       provider: "mock",
-      amount_minor: 100,
-      provider_ref: await provider.createCheckout(orderId, 1),
+      amount_minor: bouquetPriceCents,
+      provider_ref: await provider.createCheckout(orderId, bouquetPriceUsd),
       status: "pending",
     };
     await db.order(order);
